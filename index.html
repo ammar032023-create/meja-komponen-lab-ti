@@ -1,0 +1,917 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Meja Komponen Lab TI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: kanvas 3D layar penuh; panel kaca melayang (daftar kiri, penjelasan kanan; di HP jadi dock bawah). */
+:root{
+  --bg:#e6ecf3; --panel:rgba(255,255,255,.88); --panel-solid:#ffffff; --fg:#0f1b2d; --muted:#56667d;
+  --line:#d3dce8; --accent:#0a7c76; --accent-fg:#ffffff; --chip:#eef3f8; --shadow:0 10px 30px rgba(15,27,45,.16);
+  --c-input:#1da1e6; --c-proses:#f25555; --c-memori:#16b981; --c-daya:#e8a50c; --c-output:#8b6cf0;
+  --f-display:"Bricolage Grotesque","Inter",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1220; --panel:rgba(14,22,38,.88); --panel-solid:#0f1a2e; --fg:#e8eef8; --muted:#9db0c9;
+  --line:#25364f; --accent:#2dd4bf; --accent-fg:#04201d; --chip:#16233a; --shadow:0 10px 30px rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0b1220; --panel:rgba(14,22,38,.88); --panel-solid:#0f1a2e; --fg:#e8eef8; --muted:#9db0c9;
+  --line:#25364f; --accent:#2dd4bf; --accent-fg:#04201d; --chip:#16233a; --shadow:0 10px 30px rgba(0,0,0,.45); color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14px;line-height:1.5;overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#pins{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pin{position:absolute;left:0;top:0;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #fff;
+  background:var(--c);color:#0b1220;font:700 12px/22px var(--f-body);text-align:center;padding:0;pointer-events:auto;cursor:pointer;
+  box-shadow:0 2px 8px rgba(0,0,0,.35);will-change:transform}
+.pin.on{outline:3px solid var(--c);outline-offset:2px;z-index:2}
+.pin:focus-visible{outline:3px solid var(--fg)}
+body.nopins #pins{display:none}
+
+.panel{position:fixed;background:var(--panel);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+#top{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));
+  display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px}
+#brand{min-width:0;flex:1}
+#brand h1{margin:0;font:700 19px/1.1 var(--f-display);letter-spacing:-.01em}
+#brand p{margin:2px 0 0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tool{border:1px solid var(--line);background:var(--chip);border-radius:9px;padding:6px 10px;font-weight:500;font-size:13px;white-space:nowrap}
+.tool[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.tool:hover{border-color:var(--accent)}
+
+#list{left:max(16px,env(safe-area-inset-left,0px));top:calc(76px + env(safe-area-inset-top,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));
+  width:292px;display:flex;flex-direction:column;min-height:0}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:12px 12px 8px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--muted));display:block}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#items{overflow:auto;padding:4px 8px 10px;display:flex;flex-direction:column;gap:2px;min-height:0}
+.it{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid transparent;background:transparent;border-radius:10px;padding:6px 8px}
+.it:hover{background:var(--chip)}
+.it.on{background:var(--chip);border-color:var(--c)}
+.num{flex:none;width:24px;height:24px;border-radius:50%;background:var(--c);color:#0b1220;font:700 12px/24px var(--f-body);text-align:center}
+.it b{display:block;font-weight:600;font-size:13px;line-height:1.2}
+.it small{display:block;color:var(--muted);font-size:11.5px}
+
+#detail{right:max(16px,env(safe-area-inset-right,0px));top:calc(76px + env(safe-area-inset-top,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));
+  width:352px;display:flex;flex-direction:column;min-height:0}
+#dbody{overflow:auto;padding:16px 18px 8px;min-height:0;flex:1}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.tag .num{width:22px;height:22px;font-size:11px;line-height:22px;letter-spacing:0}
+#detail h2{font:700 26px/1.1 var(--f-display);margin:8px 0 2px;letter-spacing:-.015em;text-wrap:balance}
+#detail .en{margin:0 0 12px;color:var(--muted);font-size:13px}
+#detail h3{font:600 11.5px/1 var(--f-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 0 6px}
+#detail p{margin:0}
+#detail ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+#detail li{padding-left:16px;position:relative}
+#detail li::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:3px;border-radius:2px;background:var(--c)}
+.fact{background:var(--chip);border-radius:10px;padding:10px 12px;border-left:3px solid var(--c)}
+#dnav{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+#dnav button{flex:1;border:1px solid var(--line);background:var(--chip);border-radius:9px;padding:8px;font-weight:500}
+#dnav button:hover{border-color:var(--accent)}
+#dnav #dclose{flex:none;padding:8px 12px}
+#hint{padding:16px 18px;color:var(--muted)}
+#hint b{color:var(--fg);font-family:var(--f-display);font-size:20px;display:block;margin-bottom:6px;line-height:1.15}
+
+#modal{inset:0;border-radius:0;display:grid;place-items:center;background:rgba(5,10,20,.55);border:0;z-index:20;padding:16px}
+#modal .card{background:var(--panel-solid);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(360px,100%);box-shadow:var(--shadow);text-align:center}
+#modal h2{font:700 22px/1.15 var(--f-display);margin:0 0 4px}
+#modal p{margin:0 0 12px;color:var(--muted)}
+#qr{width:min(260px,70vw);margin:0 auto 12px;border-radius:10px;overflow:hidden;border:6px solid #fff;background:#fff}
+#qr svg{display:block;width:100%;height:auto}
+#url{display:block;width:100%;font:12px var(--f-body);padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--chip);color:var(--fg);text-align:center;margin-bottom:10px}
+#modal .row{display:flex;gap:8px;justify-content:center}
+#relations{z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);width:min(820px,calc(100vw - 32px));max-height:78vh;overflow:auto;padding:16px}
+.relhead{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:17px}
+.relintro{color:var(--muted);margin:8px 0 12px}
+.relgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.relgrid article{background:var(--chip);border:1px solid var(--line);border-radius:11px;padding:11px}
+.relgrid article b{display:block;margin:3px 0 4px}
+.relgrid article p{margin:0;color:var(--muted);font-size:12px}
+.relno{display:inline-grid;place-items:center;width:23px;height:23px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-weight:700}
+.relflow{margin-top:12px;padding:12px;background:var(--panel-solid);border:1px solid var(--accent);border-radius:10px}
+.relfoot{font-size:11px;color:var(--muted);margin:9px 0 0}
+@media(max-width:650px){.relgrid{grid-template-columns:1fr 1fr}#relations{max-height:76vh;padding:12px}.relhead{font-size:15px}}
+@media(max-width:390px){.relgrid{grid-template-columns:1fr}}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:30;transition:opacity .4s}
+#loading div{text-align:center;color:var(--muted)}
+#loading b{display:block;font:700 22px var(--f-display);color:var(--fg);margin-bottom:6px}
+#bar{width:200px;height:6px;border-radius:4px;background:var(--line);margin:10px auto 0;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#tourbar{left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom,0px));padding:8px 14px;font-weight:500;display:none}
+body.touring #tourbar{display:block}
+
+@media (max-width:860px){
+  #brand p{display:none}
+  .tool{padding:6px 8px;font-size:12px}
+  #list{top:auto;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;bottom:max(12px,env(safe-area-inset-bottom,0px));max-height:132px}
+  #chips{flex-wrap:nowrap;overflow-x:auto;padding:8px 10px 4px}
+  .chip{flex:none}
+  #items{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:4px 8px 8px}
+  .it{flex:none;width:150px}
+  #detail{top:auto;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;
+    bottom:max(12px,env(safe-area-inset-bottom,0px));max-height:52vh}
+  body.has-sel #list{display:none}
+  body:not(.has-sel) #detail{display:none}
+  #tourbar{bottom:auto;top:calc(72px + env(safe-area-inset-top,0px))}
+}
+@media (max-width:520px){ .tool .lg{display:none} }
+@media (prefers-reduced-motion: reduce){#loading{transition:none}}
+</style>
+
+<div id="stage" aria-label="Scene 3D meja lab komputer"></div>
+<div id="pins"></div>
+
+<header id="top" class="panel">
+  <div id="brand"><h1>Meja Komponen Lab TI</h1><p>21 komponen komputer · putar, zoom, klik untuk penjelasan</p></div>
+  <div id="tools">
+    <button class="tool" id="bPins" aria-pressed="true" title="Tampilkan nomor">Nomor</button>
+    <button class="tool" id="bSpin" aria-pressed="false" title="Putar otomatis">Putar</button>
+    <button class="tool" id="bTour" aria-pressed="false" title="Tur otomatis semua komponen">Tur</button>
+    <button class="tool" id="bStudio" aria-pressed="false" title="Ganti suasana ruang: Lab atau Studio">Studio</button>
+    <button class="tool" id="bReset" title="Kembali ke tampilan awal">Reset</button>
+    <button class="tool" id="bRelations" aria-pressed="false" title="Lihat hubungan antar-komponen">Hubungan</button>
+    <button class="tool" id="bQR" title="Kode QR untuk membuka halaman ini">QR</button>
+  </div>
+</header>
+
+<aside id="list" class="panel" aria-label="Daftar komponen">
+  <div id="chips"></div>
+  <div id="items"></div>
+</aside>
+
+<section id="detail" class="panel" aria-live="polite">
+  <div id="dbody"></div>
+  <div id="dnav"><button id="dprev">‹ Sebelumnya</button><button id="dnext">Berikutnya ›</button><button id="dclose" aria-label="Tutup">✕</button></div>
+</section>
+
+<section id="relations" class="panel" hidden aria-label="Hubungan antar komponen">
+  <div class="relhead"><b>Bagaimana komponen komputer saling bekerja?</b><button id="relClose" class="tool">Tutup ✕</button></div>
+  <p class="relintro">Pilih alur berikut untuk memahami perjalanan data, pemrosesan, penyimpanan, dan hasilnya.</p>
+  <div class="relgrid">
+    <article><span class="relno">1</span><b>Input</b><p>Keyboard, mouse, scanner, dan mikrofon memasukkan perintah atau data ke komputer.</p></article>
+    <article><span class="relno">2</span><b>Motherboard</b><p>Motherboard menjadi papan penghubung. Jalur dan port menghubungkan CPU, RAM, penyimpanan, GPU, serta perangkat lain.</p></article>
+    <article><span class="relno">3</span><b>CPU + RAM</b><p>CPU mengambil instruksi dan data dari RAM, memprosesnya, lalu mengatur kerja komponen. RAM menyimpan data sementara saat program berjalan.</p></article>
+    <article><span class="relno">4</span><b>Penyimpanan</b><p>SSD atau HDD menyimpan sistem operasi, aplikasi, dan berkas secara permanen. Data yang diperlukan dimuat ke RAM untuk diproses.</p></article>
+    <article><span class="relno">5</span><b>GPU</b><p>GPU mengolah grafis dan mengirim hasil visual ke monitor atau proyektor melalui koneksi tampilan.</p></article>
+    <article><span class="relno">6</span><b>Output</b><p>Monitor/proyektor menampilkan hasil, speaker mengeluarkan suara, dan printer mencetak informasi.</p></article>
+  </div>
+  <div class="relflow"><b>Alur sederhana:</b> Input → Motherboard → CPU ↔ RAM → GPU/perangkat output. SSD/HDD menyimpan dan menyediakan data; PSU memasok daya ke komponen.</div>
+  <p class="relfoot">Catatan: motherboard menghubungkan komponen, sedangkan PSU memasok daya. Tidak semua data harus melewati GPU; GPU terutama menangani grafis.</p>
+</section>
+<div id="tourbar" class="panel">Tur berjalan · ketuk Tur untuk berhenti</div>
+
+<div id="modal" class="panel" hidden>
+  <div class="card" role="dialog" aria-labelledby="mtitle">
+    <h2 id="mtitle">Buka di HP</h2>
+    <p>Pindai kode QR ini dengan kamera HP untuk membuka meja komponen.</p>
+    <div id="qr"></div>
+    <input id="url" readonly aria-label="Alamat halaman">
+    <div class="row"><button class="tool" id="bCopy">Salin tautan</button><button class="tool" id="bClose">Tutup</button></div>
+  </div>
+</div>
+
+<div id="loading"><div><b>Menyiapkan lab…</b><span id="ltxt">Memuat model 3D</span><div id="bar"><i></i></div></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(function(){
+'use strict';
+var T=THREE, TOP=78, SHARE_URL=window.location.href.split('#')[0];
+var $=function(i){return document.getElementById(i)};
+
+/* ====================== DATA ====================== */
+var CATS={
+  input:{n:'Input',c:'#1da1e6'}, proses:{n:'Pemrosesan',c:'#f25555'}, memori:{n:'Memori & Penyimpanan',c:'#16b981'},
+  daya:{n:'Daya',c:'#e8a50c'}, output:{n:'Output',c:'#8b6cf0'}
+};
+var INFO=[
+ {id:'keyboard',cat:'input',n:'Keyboard',en:'Papan ketik',
+  fn:'Perangkat input untuk memasukkan huruf, angka, dan perintah ke komputer. Setiap tombol yang ditekan diubah menjadi kode yang dikirim ke CPU.',
+  parts:['Tombol (key): menutup kontak listrik saat ditekan','Kontroler keyboard: mengubah tekanan menjadi kode tombol','Susunan tombol QWERTY, ditambah tombol fungsi dan modifier (Shift, Ctrl, Alt)','Kabel USB atau modul Bluetooth/nirkabel'],
+  fact:'Susunan QWERTY sudah dipakai sejak mesin ketik abad ke-19 dan tetap dipakai sampai sekarang.'},
+ {id:'mouse',cat:'input',n:'Mouse',en:'Alat penunjuk',
+  fn:'Perangkat input untuk menggerakkan penunjuk (kursor) di layar dan memilih objek dengan klik.',
+  parts:['Sensor optik/laser: membaca gerakan di permukaan','Tombol kiri dan kanan untuk memilih dan membuka menu','Roda gulir (scroll wheel)','Kabel USB atau receiver nirkabel'],
+  fact:'DPI (dots per inch) menentukan kepekaan mouse: makin besar DPI, makin jauh kursor bergerak untuk gerakan yang sama.'},
+ {id:'scanner',cat:'input',n:'Scanner',en:'Pemindai dokumen',
+  fn:'Mengubah dokumen atau foto fisik menjadi data digital berupa gambar atau PDF.',
+  parts:['Kaca pemindai (flatbed) tempat dokumen diletakkan','Lampu dan sensor CCD/CIS yang bergerak menyapu dokumen','Penutup (lid) agar cahaya luar tidak masuk','Motor penggerak dan kabel USB'],
+  fact:'Dengan perangkat lunak OCR, hasil pindaian berupa gambar bisa diubah menjadi teks yang dapat diedit.'},
+ {id:'mic',cat:'input',n:'Microphone',en:'Mikrofon',
+  fn:'Mengubah gelombang suara menjadi sinyal listrik agar suara bisa direkam, diproses, atau dikirim lewat jaringan.',
+  parts:['Kapsul dan diafragma yang bergetar oleh suara','Grill pelindung kapsul','Stand dan shock mount peredam getaran','Konektor USB atau XLR'],
+  fact:'Mikrofon kondenser lebih peka daripada dinamis, dan membutuhkan daya (lewat USB atau phantom power 48 V pada XLR).'},
+ {id:'touch',cat:'input',n:'Touchscreen',en:'Layar sentuh',
+  fn:'Layar yang berfungsi sebagai output (menampilkan gambar) sekaligus input (merasakan sentuhan jari atau stylus).',
+  parts:['Panel layar LCD atau OLED','Lapisan sensor sentuh kapasitif','Kontroler sentuh yang menghitung posisi jari','Kaca pelindung'],
+  fact:'Layar kapasitif mendeteksi perubahan medan listrik oleh jari, sehingga sarung tangan biasa membuatnya tidak merespons.'},
+ {id:'webcam',cat:'input',n:'Webcam',en:'Kamera web',
+  fn:'Kamera digital yang menangkap video dan foto untuk video call, kelas daring, dan perekaman.',
+  parts:['Lensa yang memfokuskan cahaya','Sensor gambar CMOS yang mengubah cahaya menjadi data digital','LED indikator saat kamera aktif','Kabel USB ke komputer'],
+  fact:'Kualitas webcam dinilai dari resolusi (720p, 1080p) dan jumlah frame per detik (fps), umumnya 30 fps.'},
+
+ {id:'cpu',cat:'proses',n:'CPU',en:'Central Processing Unit',
+  fn:'Otak komputer: menjalankan instruksi program, melakukan perhitungan, dan mengatur kerja komponen lain.',
+  parts:['Penutup logam (IHS) menyebarkan panas ke heatsink','Die di bawahnya: tempat inti (core) memproses instruksi','Substrat PCB tempat die dan jalur sinyal menempel','Pin/pad kontak di sisi bawah menyambung ke soket motherboard'],
+  fact:'Kecepatan CPU diukur dalam GHz: 1 GHz berarti satu miliar siklus kerja per detik.'},
+ {id:'gpu',cat:'proses',n:'GPU',en:'Graphics Processing Unit',
+  fn:'Prosesor khusus untuk grafis dan komputasi paralel. Ribuan inti kecilnya mengolah banyak piksel sekaligus.',
+  parts:['Chip GPU di bawah heatsink','VRAM: memori khusus untuk tekstur dan frame','Kipas dan heatsink pendingin','Konektor PCIe, konektor daya, dan port HDMI/DisplayPort'],
+  fact:'Selain game dan desain 3D, GPU kini dipakai untuk kecerdasan buatan dan rendering video.'},
+ {id:'tpu',cat:'proses',n:'TPU',en:'Tensor Processing Unit',
+  fn:'Akselerator khusus kecerdasan buatan (machine learning) yang sangat cepat menghitung perkalian matriks, inti dari jaringan saraf tiruan.',
+  parts:['Unit perkalian matriks (tensor) di dalam chip','Memori di dalam chip untuk data model','Heatsink pembuang panas','Antarmuka PCIe, M.2, atau USB ke komputer'],
+  fact:'TPU dikembangkan oleh Google dan diumumkan tahun 2016 untuk mempercepat layanan seperti pencarian dan terjemahan.'},
+ {id:'dsp',cat:'proses',n:'DSP',en:'Digital Signal Processor',
+  fn:'Prosesor khusus untuk mengolah sinyal seperti suara, video, dan radio secara real-time dengan perhitungan matematika yang sangat cepat.',
+  parts:['Inti DSP dengan unit multiply-accumulate','Memori program dan data','Port ADC/DAC pengubah sinyal analog dan digital','Kristal osilator sebagai pemberi detak (clock)'],
+  fact:'DSP ada di ponsel, headset peredam bising, modem, dan peralatan audio profesional.'},
+ {id:'mb',cat:'proses',n:'Motherboard',en:'Papan induk',
+  fn:'Papan sirkuit utama yang menghubungkan dan memberi daya ke semua komponen: CPU, RAM, penyimpanan, kartu grafis, dan perangkat I/O.',
+  parts:['Soket CPU dan slot RAM (DIMM)','Slot PCI Express untuk kartu grafis dan kartu ekspansi','Chipset dan VRM (pengatur tegangan CPU) dengan heatsink','Panel I/O belakang, port SATA, kapasitor, dan lubang baut'],
+  fact:'Bentuk dan ukuran motherboard mengikuti standar form factor, misalnya ATX, micro-ATX, dan mini-ITX.'},
+
+ {id:'ram',cat:'memori',n:'RAM',en:'Random Access Memory',
+  fn:'Memori utama sementara. Menyimpan data dan program yang sedang dijalankan CPU. Sangat cepat, tetapi isinya hilang saat listrik mati (volatile).',
+  parts:['Chip memori DRAM penyimpan data','Kontak emas ke slot DIMM','Takik kunci (notch) mencegah salah arah dan salah generasi (DDR3/DDR4/DDR5)','Komponen SMD penstabil sinyal dan tegangan'],
+  fact:'Makin besar kapasitas RAM, makin banyak program yang bisa berjalan bersamaan tanpa melambat.'},
+ {id:'rom',cat:'memori',n:'ROM',en:'Read Only Memory',
+  fn:'Memori permanen yang menyimpan program dasar (firmware seperti BIOS/UEFI). Isinya tidak hilang saat listrik mati.',
+  parts:['Badan chip berisi sel memori','Kaki (pin) pada kedua sisi chip','Takik penanda posisi pin nomor 1','Label tipe chip'],
+  fact:'ROM modern berjenis flash/EEPROM sehingga isinya dapat diperbarui, misalnya saat update BIOS.'},
+ {id:'ssd',cat:'memori',n:'SSD M.2',en:'Solid State Drive',
+  fn:'Penyimpanan permanen berbasis chip flash NAND tanpa bagian bergerak. Jauh lebih cepat dari HDD, tahan guncangan, dan hemat daya.',
+  parts:['Konektor M.2 (pin emas) dan takik kunci','Controller: mengatur baca/tulis dan sebaran data','Chip NAND flash tempat data disimpan permanen','Lubang baut pengunci ke motherboard'],
+  fact:'SSD tidak punya bagian bergerak, sehingga senyap dan lebih tahan terhadap benturan dibanding HDD.'},
+ {id:'hdd',cat:'memori',n:'HDD',en:'Hard Disk Drive',
+  fn:'Penyimpanan permanen berbasis piringan magnetik yang berputar. Kapasitas besar dan murah, tetapi lebih lambat dan rentan guncangan.',
+  parts:['Piringan magnetik (platter) berputar 5.400-7.200 RPM','Head baca/tulis di ujung lengan aktuator','Poros motor (spindle) dan casing logam tertutup','Konektor daya dan data SATA'],
+  fact:'Head HDD melayang sangat tipis di atas piringan, sehingga HDD yang terjatuh saat menyala mudah rusak.'},
+
+ {id:'psu',cat:'daya',n:'PSU',en:'Power Supply Unit',
+  fn:'Mengubah listrik AC dari stopkontak (220 V di Indonesia) menjadi arus DC bertegangan rendah (+12 V, +5 V, +3,3 V) yang aman untuk komponen.',
+  parts:['Kipas pendingin','Kabel 24-pin ke motherboard dan kabel CPU 8-pin','Kabel PCIe untuk GPU dan kabel SATA untuk drive','Label daya (watt) dan sertifikasi efisiensi 80 PLUS'],
+  fact:'Pilih PSU dengan daya melebihi kebutuhan total komponen agar stabil dan tidak cepat panas.'},
+
+ {id:'monitor',cat:'output',n:'Monitor',en:'Layar tampilan',
+  fn:'Perangkat output yang menampilkan gambar dan teks dari kartu grafis.',
+  parts:['Panel LCD (misalnya IPS) dan lampu latar','Port HDMI, DisplayPort, atau VGA','Tombol OSD untuk mengatur kecerahan dan warna','Stand penyangga'],
+  fact:'Refresh rate dalam Hz: monitor 60 Hz menampilkan 60 gambar tiap detik.'},
+ {id:'printer',cat:'output',n:'Printer',en:'Pencetak',
+  fn:'Perangkat output yang mencetak dokumen atau gambar dari komputer ke kertas.',
+  parts:['Cartridge tinta atau toner (warna CMYK)','Kepala cetak dan roller penarik kertas','Tray masuk dan tray keluar kertas','Panel kontrol dan tombol'],
+  fact:'Printer inkjet menyemprotkan tinta, sedangkan printer laser memakai toner yang direkatkan dengan panas.'},
+ {id:'speaker',cat:'output',n:'Speaker',en:'Pengeras suara',
+  fn:'Perangkat output audio yang mengubah sinyal listrik menjadi suara.',
+  parts:['Woofer untuk nada rendah dan tweeter untuk nada tinggi','Magnet dan voice coil yang menggetarkan kerucut','Kabinet yang menguatkan suara','Amplifier dan kabel audio atau Bluetooth'],
+  fact:'Voice coil bergerak maju-mundur di medan magnet, menggetarkan kerucut speaker, dan getaran itulah yang kita dengar sebagai suara.'},
+ {id:'proj',cat:'output',n:'Proyektor',en:'Projector',
+  fn:'Perangkat output yang memproyeksikan gambar dari komputer ke layar atau dinding sehingga bisa dilihat banyak orang.',
+  parts:['Sumber cahaya: lampu, LED, atau laser','Panel DLP atau LCD pembentuk gambar','Lensa dan cincin fokus','Kipas pendingin dan port HDMI/VGA'],
+  fact:'Kecerahan proyektor dinyatakan dalam lumens. Ruang kelas yang terang membutuhkan lumens lebih besar.'},
+ {id:'led',cat:'output',n:'Layar LED',en:'LED display',
+  fn:'Layar besar yang tersusun dari banyak LED sebagai piksel. Dipakai untuk videotron, papan iklan, dan panggung.',
+  parts:['Modul LED merah-hijau-biru (RGB)','Kontroler pengirim gambar ke modul','Rangka kabinet penyusun layar','Catu daya dan kabel data'],
+  fact:'Pixel pitch (jarak antar LED) makin kecil, gambar makin tajam saat dilihat dari dekat.'}
+];
+var LAYOUT={ /* posisi [x,z] di meja (cm), tinggi pin di atas meja */
+ led:{p:[-125,-40],pin:54},monitor:{p:[-56,-40],pin:44},proj:{p:[-4,-40],pin:16},speaker:{p:[45,-40],pin:36},printer:{p:[112,-40],pin:28},
+ mb:{p:[-125,4],pin:8,y:.4},cpu:{p:[-95,0],pin:10,y:.4},gpu:{p:[-52,-2],pin:10,y:.4},tpu:{p:[-16,-2],pin:12,y:.4},dsp:{p:[5,-2],pin:9,y:.4},rom:{p:[28,-2],pin:9,y:.4},
+ ram:{p:[-100,19],pin:8,y:.4},ssd:{p:[-72,19],pin:8,y:.4},hdd:{p:[-48,18],pin:9,y:.4},psu:{p:[-8,18],pin:20,y:.4},
+ scanner:{p:[118,8],pin:14},
+ keyboard:{p:[-85,44],pin:8},mouse:{p:[-45,44],pin:8},mic:{p:[-15,46],pin:32},webcam:{p:[15,46],pin:12},touch:{p:[90,46],pin:28}
+};
+var ORDER=['keyboard','mouse','scanner','mic','touch','webcam','cpu','gpu','tpu','dsp','mb','ram','rom','ssd','hdd','psu','monitor','printer','speaker','proj','led'];
+INFO.sort(function(a,b){return ORDER.indexOf(a.id)-ORDER.indexOf(b.id)});
+INFO.forEach(function(d,i){d.k=i+1;d.color=CATS[d.cat].c});
+var byId={};INFO.forEach(function(d){byId[d.id]=d});
+
+/* ====================== RENDERER ====================== */
+var stage=$('stage');
+var renderer=new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=T.sRGBEncoding;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+var scene=new T.Scene(); scene.background=new T.Color(0xcfd9e4);
+var camera=new T.PerspectiveCamera(42,1,2,3000);
+var controls=new T.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.08; controls.minDistance=22; controls.maxDistance=360;
+controls.maxPolarAngle=Math.PI*.495; controls.screenSpacePanning=false; controls.autoRotateSpeed=1.2;
+var HOME={t:new T.Vector3(0,TOP+8,6),p:new T.Vector3(0,205,335)};
+camera.position.copy(HOME.p); controls.target.copy(HOME.t);
+
+function fit(){
+  var w=window.innerWidth,h=window.innerHeight;
+  renderer.setSize(w,h,false); camera.aspect=w/h;
+  camera.fov=w/h<.9?66:(w/h<1.4?52:42);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',fit); fit();
+
+/* cahaya */
+var hemi=new T.HemisphereLight(0xffffff,0x9aa7b8,.7);scene.add(hemi);
+var sun=new T.DirectionalLight(0xffffff,.75); sun.position.set(-120,300,160);
+sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+var sc=sun.shadow.camera; sc.left=-190;sc.right=190;sc.top=120;sc.bottom=-120;sc.near=50;sc.far=700; sun.shadow.bias=-.0006;
+sun.target.position.set(0,TOP,0); scene.add(sun,sun.target);
+var fill=new T.DirectionalLight(0xdde8ff,.35); fill.position.set(200,150,-120); scene.add(fill);
+
+/* ====================== HELPERS ====================== */
+function M(c,r,m,o){var p={color:c,roughness:r==null?.6:r,metalness:m||0};if(o)for(var k in o)p[k]=o[k];return new T.MeshStandardMaterial(p)}
+function EM(c){return new T.MeshBasicMaterial({color:c})}
+function ctex(w,h,fn){var c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);var t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
+function sh(m){m.castShadow=true;m.receiveShadow=true;return m}
+function B(g,w,h,d,mt,x,y,z){var m=sh(new T.Mesh(new T.BoxGeometry(w,h,d),mt));m.position.set(x||0,y||0,z||0);g.add(m);return m}
+function C(g,rt,rb,h,mt,x,y,z,seg){var m=sh(new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28),mt));m.position.set(x||0,y||0,z||0);g.add(m);return m}
+function SP(g,r,mt,x,y,z,sx,sy,sz){var m=sh(new T.Mesh(new T.SphereGeometry(r,24,16),mt));m.position.set(x||0,y||0,z||0);m.scale.set(sx||1,sy||1,sz||1);g.add(m);return m}
+function TR(g,r,t,mt,x,y,z){var m=sh(new T.Mesh(new T.TorusGeometry(r,t,10,36),mt));m.position.set(x||0,y||0,z||0);g.add(m);return m}
+function PL(g,w,h,mt,x,y,z){var m=new T.Mesh(new T.PlaneGeometry(w,h),mt);m.position.set(x||0,y||0,z||0);g.add(m);return m}
+function tube(g,pts,r,mt){var c=new T.CatmullRomCurve3(pts.map(function(p){return new T.Vector3(p[0],p[1],p[2])}));var m=sh(new T.Mesh(new T.TubeGeometry(c,40,r,8,false),mt));g.add(m);return m}
+var spin=[],pulse=[],blink=[];
+var P={
+ dark:M(0x23272f,.5,.2),darker:M(0x15181e,.55,.15),black:M(0x0c0d10,.4,.1),gray:M(0x8f99a8,.45,.4),light:M(0xe4e8ef,.5,.05),
+ white:M(0xf3f4f7,.55,0),metal:M(0xb9c1cd,.3,.9),gold:M(0xd7a516,.3,.9),pcbG:M(0x0f6b3a,.6,.1),pcbB:M(0x17375e,.6,.1),
+ acc:M(0x1da1e6,.4,.1),copper:M(0xc2763a,.35,.85),glass:M(0x1a2b44,.08,.6),paper:M(0xffffff,.9,0)
+};
+function labelTex(txt,fg,bg,w,h,fs){return ctex(w||256,h||128,function(x,W,H){x.fillStyle=bg;x.fillRect(0,0,W,H);x.fillStyle=fg;x.font='700 '+(fs||64)+'px Inter,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,W/2,H/2+2)})}
+
+/* ====================== MODEL BARU (prosedural, satuan cm) ====================== */
+function mkKeyboard(){
+  var g=new T.Group();
+  B(g,46,1.6,17,P.dark,0,.8,0); B(g,44.8,.3,15.8,P.darker,0,1.6,0);
+  function row(f,l){var n=15-f-l,a=[];if(f)a.push(f);for(var i=0;i<n;i++)a.push(1);if(l)a.push(l);return a}
+  var rows=[row(0,0),row(0,2),row(1.5,1.5),row(1.75,2.25),row(2.25,2.75),[1.25,1.25,1.25,6.25,1.25,1.25,1.25,1.25]];
+  var total=0;rows.forEach(function(r){total+=r.length});
+  var inst=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshStandardMaterial({color:0xffffff,roughness:.5}),total);
+  inst.castShadow=true;inst.receiveShadow=true;
+  var p=2.8,idx=0,m4=new T.Matrix4(),q=new T.Quaternion(),sv=new T.Vector3(),pv=new T.Vector3(),col=new T.Color();
+  rows.forEach(function(r,ri){
+    var x=-7.5*p,z=-6.4+ri*2.56;
+    r.forEach(function(w,ci){
+      var wid=w*p-.35; pv.set(x+wid/2+.17,2.3,z); sv.set(wid,1,2.2); m4.compose(pv,q,sv); inst.setMatrixAt(idx,m4);
+      var mod=(ri===0)||w>=1.25||(ri===5);
+      col.set(ri===1&&ci===13?0x1da1e6:(mod?0x5a6577:0xe4e8ef)); inst.setColorAt(idx,col);
+      x+=w*p; idx++;
+    });
+  });
+  g.add(inst);
+  [-16,-14,-12].forEach(function(x){B(g,1.2,.2,.4,EM(0x35d07f),x,1.78,-7.6)});
+  tube(g,[[0,1,-8.5],[0,.5,-14],[3,.4,-22]],.35,P.darker);
+  return g;
+}
+function mkMouse(){
+  var g=new T.Group();
+  SP(g,1,P.light,0,.9,0,3.2,1.9,5.4);
+  var b1=B(g,2.7,.2,2.6,P.gray,-1.45,2.7,-2.5);b1.rotation.x=-.28;
+  var b2=B(g,2.7,.2,2.6,P.gray,1.45,2.7,-2.5);b2.rotation.x=-.28;
+  B(g,.12,.22,2.6,P.dark,0,2.76,-2.5);
+  var w=C(g,.6,.6,1.1,P.acc,0,2.95,-2.5);w.rotation.z=Math.PI/2;
+  tube(g,[[0,1.2,-5.1],[0,.5,-9],[2,.4,-16]],.28,P.darker);
+  return g;
+}
+function mkScanner(){
+  var g=new T.Group();
+  B(g,44,3.4,31,M(0xcfd5de,.5,.1),0,1.7,0);
+  B(g,40,.15,26.6,P.glass,0,3.45,0.6);
+  B(g,40,.18,.7,EM(0x7dd3fc),0,3.55,-5);            /* batang lampu */
+  var hinge=new T.Group();hinge.position.set(0,3.4,-15.5);hinge.rotation.x=-.5;g.add(hinge);
+  B(hinge,44,1.6,31,M(0xe8ebf0,.5,.05),0,.8,15.5);
+  B(hinge,41,.1,28,P.paper,0,-.02,15.5);
+  B(g,5,.4,2,P.dark,16,3.5,13.6);
+  [0x35d07f,0x1da1e6].forEach(function(c,i){B(g,1.3,.3,1.3,EM(c),11+i*2,3.5,13.6)});
+  return g;
+}
+function mkMic(){
+  var g=new T.Group();
+  C(g,6.5,7,1.3,P.dark,0,.65,0,40); C(g,.7,.7,22,P.metal,0,12,0,16);
+  var head=new T.Group();head.position.set(0,24,1);head.rotation.x=.28;g.add(head);
+  C(head,2.3,2.3,9,M(0x2b2f38,.4,.5),0,0,0,32);
+  SP(head,2.3,M(0x9aa3b2,.35,.9),0,4.5,0);
+  var gr=C(head,2.45,2.45,8.4,M(0x9aa3b2,.3,.95,{transparent:true,opacity:.55}),0,0,0,32);
+  TR(head,3.1,.28,P.gray,0,3,0).rotation.x=Math.PI/2; TR(head,3.1,.28,P.gray,0,-3,0).rotation.x=Math.PI/2;
+  B(head,.5,6.8,.5,P.gray,-3.1,0,0); B(head,.5,6.8,.5,P.gray,3.1,0,0);
+  B(head,.8,.3,.3,EM(0xff4d4d),0,-4.7,2.4);
+  return g;
+}
+function mkTouch(){
+  var g=new T.Group();
+  B(g,14,1,11,P.dark,0,.5,6); B(g,2.4,11,1.2,P.gray,0,6,6.6);
+  var pnl=new T.Group();pnl.position.set(0,13.5,5);pnl.rotation.x=-.32;g.add(pnl);
+  B(pnl,38,24,1.2,P.black,0,0,0);
+  var scr=ctex(760,480,function(x,W,H){
+    var gr=x.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#0f2a4a');gr.addColorStop(1,'#1d6fa5');x.fillStyle=gr;x.fillRect(0,0,W,H);
+    var cs=['#f25555','#e8a50c','#16b981','#1da1e6','#8b6cf0','#ff7ab6','#34d3ee','#a3e635'];
+    for(var r=0;r<3;r++)for(var c=0;c<5;c++){x.fillStyle=cs[(r*5+c)%8];x.beginPath();x.roundRect?x.roundRect(55+c*128,60+r*125,90,90,20):x.rect(55+c*128,60+r*125,90,90);x.fill()}
+    x.fillStyle='rgba(255,255,255,.9)';x.font='600 28px Inter,Arial';x.fillText('Layar Sentuh',55,440);
+  });
+  PL(pnl,36.4,22.4,new T.MeshBasicMaterial({map:scr}),0,0,.62);
+  for(var i=0;i<2;i++){var r=new T.Mesh(new T.RingGeometry(1.2,1.6,32),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false}));
+    r.position.set(8,-3,.7);pnl.add(r);pulse.push({o:r,ph:i*.5})}
+  return g;
+}
+function mkWebcam(){
+  var g=new T.Group();
+  B(g,6,1,3.6,P.dark,0,.5,0); B(g,2,3,1.6,P.gray,0,2.5,-.2);
+  var h=new T.Group();h.position.set(0,5.6,0);g.add(h);
+  B(h,8.4,3.4,3,P.darker,0,0,0);
+  var l=C(h,1.5,1.5,.6,P.black,0,0,1.6,24);l.rotation.x=Math.PI/2;
+  TR(h,1.5,.18,EM(0x1da1e6),0,0,1.9);
+  var l2=C(h,.9,.9,.3,M(0x24385a,.05,.8),0,0,1.95,20);l2.rotation.x=Math.PI/2;
+  B(h,.5,.5,.2,EM(0x35d07f),-3.2,1.1,1.55);
+  return g;
+}
+function mkGPU(){
+  var g=new T.Group();
+  B(g,30,.3,11.8,P.black,0,.6,0);
+  B(g,28.6,3.4,11,M(0x16181e,.45,.3),0,2.4,0);
+  B(g,.4,4.2,12,P.metal,-15,2.4,0);
+  [-3.6,-1.2,1.2].forEach(function(z){B(g,.5,.7,1.7,P.black,-15.3,2.4,z)}); B(g,.5,.9,2.4,P.black,-15.3,2.4,4);
+  B(g,16,.6,.3,P.gold,-3,.8,5.9);
+  [-7,7].forEach(function(x){
+    C(g,4.5,4.5,.2,P.black,x,4.2,0,40);
+    var f=new T.Group();f.position.set(x,4.45,0);g.add(f);
+    C(f,1.1,1.1,.5,P.darker,0,0,0,20);
+    for(var i=0;i<9;i++){var b=B(f,3,.12,1.2,M(0x3a3f4a,.5,.2),0,0,0);b.position.set(Math.cos(i*.698)*2.2,0,Math.sin(i*.698)*2.2);b.rotation.y=-i*.698;b.rotation.x=.25}
+    spin.push({o:f,s:6+Math.random()});
+  });
+  B(g,9,.3,.3,EM(0x22d3ee),-8,3.6,-5.75);B(g,9,.3,.3,EM(0xe879f9),1,3.6,-5.75);B(g,9,.3,.3,EM(0xfacc15),10,3.6,-5.75);
+  B(g,3.2,.8,1.6,P.black,11,4.2,-4.3);B(g,3.2,.8,1.6,P.black,7.4,4.2,-4.3);
+  PL(g,5,2,new T.MeshBasicMaterial({map:labelTex('GPU','#e8eef8','#16181e',256,100,70)}),0,4.12,0).rotation.x=-Math.PI/2;
+  return g;
+}
+function mkTPU(){
+  var g=new T.Group();
+  B(g,16,.5,10,P.pcbB,0,.25,0);
+  B(g,9,.6,.3,P.gold,0,.3,5.1);
+  var fins=M(0xaeb7c4,.35,.9);
+  for(var i=0;i<10;i++)B(g,7.4,2,.45,fins,0,1.7,-3.3+i*.73);
+  B(g,7.6,.3,7.6,P.copper,0,2.8,0);
+  PL(g,5.2,5.2,new T.MeshBasicMaterial({map:labelTex('TPU','#fff4e6','#8a4b1f',256,256,110)}),0,2.97,0).rotation.x=-Math.PI/2;
+  [[-6.2,-3.4],[6.2,-3.4],[-6.2,3],[6.2,3]].forEach(function(p){B(g,2.2,.5,1.6,P.black,p[0],.75,p[1])});
+  [[-6,0],[6,0]].forEach(function(p){C(g,.55,.55,.6,P.gold,p[0],.3,p[1]-3.8,14)});
+  B(g,3,.2,.6,EM(0x35d07f),6.3,.62,-4.2);
+  return g;
+}
+function mkDSP(){
+  var g=new T.Group();
+  B(g,12,.4,12,P.pcbG,0,.2,0);
+  B(g,6,.9,6,P.black,0,1,0);
+  PL(g,4,2.2,new T.MeshBasicMaterial({map:labelTex('DSP','#e8eef8','#0c0d10',256,140,80)}),0,1.46,0).rotation.x=-Math.PI/2;
+  var pins=new T.InstancedMesh(new T.BoxGeometry(1,1,1),P.metal,56);var m4=new T.Matrix4(),q=new T.Quaternion(),pv=new T.Vector3(),sv=new T.Vector3(),k=0;
+  for(var s=0;s<4;s++)for(var i=0;i<14;i++){
+    var t=-2.6+i*.4, a=s*Math.PI/2, ca=Math.cos(a), sa=Math.sin(a);
+    var x=3.55*ca-t*sa, z=3.55*sa+t*ca; pv.set(x,.65,z); q.setFromAxisAngle(new T.Vector3(0,1,0),-a); sv.set(1,.16,.26); m4.compose(pv,q,sv); pins.setMatrixAt(k++,m4);
+  }
+  pins.castShadow=true;g.add(pins);
+  B(g,3.2,1.1,1.3,P.metal,-4.2,.95,-4.4); B(g,.6,.6,.3,P.gold,-4.2,.95,-5.1);
+  [[4,-4.4],[4.9,-4.4],[4,4.5],[4.9,4.5],[-4.5,4.4]].forEach(function(p){B(g,.8,.6,.5,M(0xc9a66b,.5,.2),p[0],.55,p[1])});
+  for(var i=0;i<8;i++){B(g,.5,.5,.5,P.black,-4+i*1.15,.5,-5.4);C(g,.12,.12,1.2,P.gold,-4+i*1.15,1.1,-5.4,8)}
+  [[-5.2,-5.2],[5.2,5.2],[5.2,-5.2],[-5.2,5.2]].forEach(function(p){C(g,.45,.45,.5,P.gold,p[0],.2,p[1],12)});
+  return g;
+}
+function mkROM(){
+  var g=new T.Group();
+  B(g,17,.6,9,P.pcbG,0,.3,0);
+  B(g,14,1.2,5.8,P.dark,0,1.2,0);
+  B(g,12.4,1.8,4.8,P.black,0,2.4,0);
+  var n=C(g,.9,.9,.2,M(0x2a2d34,.5),-5.2,3.35,0,20);n.position.y=3.32;
+  PL(g,8.6,3,new T.MeshBasicMaterial({map:labelTex('ROM','#e8eef8','#0c0d10',360,126,70)}),.8,3.32,0).rotation.x=-Math.PI/2;
+  var pins=new T.InstancedMesh(new T.BoxGeometry(1,1,1),P.metal,28),m4=new T.Matrix4(),q=new T.Quaternion(),pv=new T.Vector3(),sv=new T.Vector3(),k=0;
+  for(var s=0;s<2;s++)for(var i=0;i<14;i++){pv.set(-5.85+i*.9,1.9,s?3.1:-3.1);sv.set(.45,.2,1.5);m4.compose(pv,q,sv);pins.setMatrixAt(k++,m4);}
+  pins.castShadow=true;g.add(pins);
+  return g;
+}
+function mkPSU(){
+  var g=new T.Group();
+  B(g,15,8.6,14,M(0x2a2f38,.45,.45),0,4.3,0);
+  var fan=C(g,5.6,5.6,.3,P.black,0,8.7,0,40);
+  TR(g,5.6,.22,P.metal,0,8.85,0).rotation.x=Math.PI/2;TR(g,3.6,.18,P.metal,0,8.85,0).rotation.x=Math.PI/2;TR(g,1.8,.15,P.metal,0,8.85,0).rotation.x=Math.PI/2;
+  var f=new T.Group();f.position.set(0,8.9,0);g.add(f);
+  C(f,1.1,1.1,.3,P.darker,0,0,0,16);
+  for(var i=0;i<7;i++){var b=B(f,4.3,.1,1.5,M(0x39404c,.5,.3),0,0,0);b.position.set(Math.cos(i*.897)*2.7,0,Math.sin(i*.897)*2.7);b.rotation.y=-i*.897}
+  spin.push({o:f,s:5});
+  PL(g,5.6,3.6,new T.MeshBasicMaterial({map:ctex(280,180,function(x,W,H){x.fillStyle='#e8a50c';x.fillRect(0,0,W,H);x.fillStyle='#14110a';x.font='800 54px Inter,Arial';x.textAlign='center';x.fillText('PSU',W/2,70);x.font='700 30px Inter,Arial';x.fillText('650 W',W/2,115);x.font='600 22px Inter,Arial';x.fillText('80 PLUS',W/2,150)})}),7.55,4.4,0).rotation.y=Math.PI/2;
+  B(g,.4,3,3.4,P.dark,-7.6,6,0);B(g,.4,2,1.2,EM(0xe5484d),-7.7,3,3.6);
+  var cols=[0xe8c20c,0xe5484d,0xf08a24,0x16181d];
+  cols.forEach(function(c,i){
+    var z=-3+i*2,m=M(c,.6,.1);
+    tube(g,[[7.5,2.2+i*1.5,z],[13,1,z+(i-1.5)*.6],[21,.5,z+(i-1.5)*1.2],[28,.4,z+(i-1.5)*1.8]],.38,m);
+    B(g,2.6,.9,1.1,P.black,28.8,.6,z+(i-1.5)*1.8);
+  });
+  return g;
+}
+function mkMonitor(){
+  var g=new T.Group();
+  C(g,10,11,1,P.dark,0,.5,0,40); B(g,4,13,1.6,P.dark,0,7,-1);
+  var pnl=new T.Group();pnl.position.set(0,21.5,0);g.add(pnl);
+  B(pnl,52,30,1.7,P.black,0,0,0);
+  var scr=ctex(1040,580,function(x,W,H){
+    var gr=x.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#0f3d73');gr.addColorStop(.5,'#1d7bd0');gr.addColorStop(1,'#26b9a8');x.fillStyle=gr;x.fillRect(0,0,W,H);
+    x.fillStyle='rgba(255,255,255,.95)';x.fillRect(120,70,560,360);x.fillStyle='#0f3d73';x.fillRect(120,70,560,46);
+    x.fillStyle='#fff';x.font='600 26px Inter,Arial';x.fillText('Mengenal Komponen Komputer',140,102);
+    x.fillStyle='#1b2a41';x.font='500 24px Inter,Arial';['CPU  ->  memproses','RAM  ->  memori sementara','SSD/HDD  ->  penyimpanan','Monitor  ->  menampilkan'].forEach(function(t,i){x.fillText(t,150,170+i*56)});
+    x.fillStyle='rgba(8,18,38,.82)';x.fillRect(0,H-52,W,52);x.fillStyle='#8be9dd';x.font='600 22px Inter,Arial';x.fillText('LAB TKJ',20,H-18);
+    ['#f25555','#e8a50c','#16b981','#1da1e6'].forEach(function(c,i){x.fillStyle=c;x.beginPath();x.arc(300+i*46,H-26,13,0,6.3);x.fill()});
+  });
+  PL(pnl,50.4,28.4,new T.MeshBasicMaterial({map:scr}),0,0,.87);
+  B(pnl,.8,.4,.2,EM(0x35d07f),22,-14.5,.9);
+  return g;
+}
+function mkLED(){
+  var g=new T.Group();
+  B(g,6,1,14,P.dark,-26,.5,0);B(g,6,1,14,P.dark,26,.5,0);B(g,5,9,2.2,P.dark,-26,5,-1);B(g,5,9,2.2,P.dark,26,5,-1);
+  var pnl=new T.Group();pnl.position.set(0,29,0);g.add(pnl);
+  B(pnl,73,41.5,2.4,M(0x14161b,.5,.5),0,0,0);
+  var scr=ctex(1280,720,function(x,W,H){
+    var gr=x.createLinearGradient(0,0,W,0);['#ff3d6e','#ffb020','#d7ff3a','#2ee6a6','#2db8ff','#8b6cf0','#ff3d9a'].forEach(function(c,i,a){gr.addColorStop(i/(a.length-1),c)});
+    x.fillStyle=gr;x.fillRect(0,0,W,H);
+    var g2=x.createLinearGradient(0,0,0,H);g2.addColorStop(0,'rgba(0,0,0,.3)');g2.addColorStop(1,'rgba(0,0,0,.78)');x.fillStyle=g2;x.fillRect(0,0,W,H);
+    x.fillStyle='#fff';x.font='800 150px Inter,Arial';x.textAlign='center';x.fillText('LED',W/2,H/2+10);
+    x.font='600 44px Inter,Arial';x.fillText('Layar dari ribuan piksel RGB',W/2,H/2+90);
+    x.fillStyle='rgba(0,0,0,.55)';for(var yy=0;yy<H;yy+=8)for(var xx=0;xx<W;xx+=8){x.fillRect(xx+5,yy,3,8);x.fillRect(xx,yy+5,8,3)}
+  });
+  PL(pnl,71.6,40.2,new T.MeshBasicMaterial({map:scr}),0,0,1.24);
+  return g;
+}
+function mkProjector(){
+  var g=new T.Group();
+  B(g,24,8,18,P.white,0,5,0);B(g,22,.6,16,M(0xe0e4ea,.5),0,9.2,0);
+  for(var i=0;i<7;i++)B(g,15,.25,.5,P.gray,-2.5,9.55,-5+i*1.7);
+  var lens=C(g,3.6,3.6,5,P.dark,5,5.2,-11.2,32);lens.rotation.x=Math.PI/2;
+  TR(g,3.7,.35,P.metal,5,5.2,-13.6);
+  var gl=C(g,2.8,2.8,.3,new T.MeshBasicMaterial({color:0x9bdcff}),5,5.2,-13.9,28);gl.rotation.x=Math.PI/2;
+  [[-9,-6],[9,-6],[-9,6],[9,6]].forEach(function(p){C(g,1.1,1.1,1,P.dark,p[0],.5,p[1],14)});
+  B(g,1.6,.5,.5,EM(0x35d07f),-9,7,-9.1);B(g,4,1.4,.4,P.dark,-7,5,9.1);
+  var cone=new T.Mesh(new T.ConeGeometry(11,38,32,1,true),new T.MeshBasicMaterial({color:0xaee0ff,transparent:true,opacity:.06,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));
+  cone.geometry.rotateX(Math.PI/2);cone.position.set(5,5.2,-14-19);g.add(cone);
+  return g;
+}
+function speakerOne(x){
+  var g=new T.Group();g.position.x=x;
+  B(g,15,25,16,M(0x1c1d22,.5,.2),0,12.5,0);
+  var baf=B(g,14,24,.6,P.darker,0,12.5,8.2);
+  var wf=C(g,2.2,5,2,M(0x2d3138,.5,.3),0,8,8.9,28);wf.rotation.x=Math.PI/2;
+  var rim=TR(g,5.3,.55,M(0x3b3f48,.5,.2),0,8,8.5);
+  var cap=SP(g,1.5,P.darker,0,8,9.8,1,1,.5);
+  var tw=C(g,1.8,1.8,.6,P.dark,0,19,8.7,24);tw.rotation.x=Math.PI/2;SP(g,1.4,P.gray,0,19,9.1,1,1,.45);
+  B(g,.8,.8,.3,EM(0x1da1e6),5.2,2.2,8.5);
+  pulse.push({o:wf,speaker:true,ph:Math.random()});
+  return g;
+}
+function mkSpeaker(){var g=new T.Group();g.add(speakerOne(-14));g.add(speakerOne(14));return g}
+function mkPrinter(){
+  var g=new T.Group();
+  B(g,42,9,32,M(0xe3e6ec,.55),0,4.5,0);
+  B(g,42,6,24,M(0xcfd4dc,.55),0,12,-4);
+  B(g,34,3.5,18,M(0xf4f5f8,.6),0,6,14);       /* tray keluar */
+  var ps=B(g,30,.3,20,P.paper,0,7.9,17.5);
+  PL(g,28,18,new T.MeshBasicMaterial({map:ctex(280,180,function(x,W,H){x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#8b6cf0';x.fillRect(14,14,120,12);x.fillStyle='#98a3b6';for(var i=0;i<9;i++)x.fillRect(14,44+i*14,W-28-(i%3)*34,6);})}),0,8.06,17.5).rotation.x=-Math.PI/2;
+  var tray=B(g,30,.3,22,P.paper,0,22,-12);tray.rotation.x=-.95;tray.position.set(0,24,-18);
+  B(g,10,3,.8,P.dark,-12,10,8.2);B(g,6,2,.4,P.glass,-12,10,8.7);
+  [0x1da1e6,0xf0368a,0xf5d30f,0x16181d].forEach(function(c,i){B(g,3,1,3,M(c,.4),10+i*3.6,15.3,2)});
+  [0x35d07f,0xe8a50c].forEach(function(c,i){B(g,1.4,.5,1.4,EM(c),-5+i*2.5,10.4,8.4)});
+  return g;
+}
+
+/* ====================== SCENE: RUANG LAB ====================== */
+var room=new T.Group();scene.add(room);var labDecor=[];
+(function(){
+  var tile=ctex(512,512,function(x,W,H){x.fillStyle='#c7ced8';x.fillRect(0,0,W,H);x.strokeStyle='#aab3bf';x.lineWidth=3;x.strokeRect(0,0,W,H);x.fillStyle='rgba(255,255,255,.18)';x.fillRect(0,0,W/2,H/2);x.fillRect(W/2,H/2,W/2,H/2)});
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;tile.repeat.set(16,16);
+  var fl=new T.Mesh(new T.PlaneGeometry(800,800),new T.MeshStandardMaterial({map:tile,roughness:.7}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;room.add(fl);
+  var wallM=M(0xe9eef4,.9);
+  function wall(x,z,ry){var w=new T.Mesh(new T.PlaneGeometry(800,340),wallM);w.position.set(x,170,z);w.rotation.y=ry;w.receiveShadow=true;room.add(w);
+    var d=new T.Mesh(new T.PlaneGeometry(800,90),M(0x3f6f8f,.85));d.position.set(x*.995,45,z*.995);d.rotation.y=ry;room.add(d);return w}
+  wall(0,-400,0);wall(0,400,Math.PI);wall(-400,0,Math.PI/2);wall(400,0,-Math.PI/2);var labStart=room.children.length;
+  /* papan tulis */
+  var wb=ctex(1536,512,function(x,W,H){x.fillStyle='#f7f9fb';x.fillRect(0,0,W,H);x.fillStyle='#0a7c76';x.font='800 120px Inter,Arial';x.fillText('LAB TKJ',60,150);
+    x.fillStyle='#1b2a41';x.font='600 54px Inter,Arial';x.fillText('Modul 1: Mengenal Komponen Komputer',60,240);
+    var cs=['#1da1e6','#f25555','#16b981','#e8a50c','#8b6cf0'],ts=['INPUT','PROSES','MEMORI','DAYA','OUTPUT'];
+    ts.forEach(function(t,i){x.fillStyle=cs[i];x.beginPath();x.roundRect?x.roundRect(60+i*290,310,260,86,24):x.rect(60+i*290,310,260,86);x.fill();x.fillStyle='#0b1220';x.font='800 40px Inter,Arial';x.textAlign='center';x.fillText(t,190+i*290,367);x.textAlign='left'});
+    x.fillStyle='#56667d';x.font='500 36px Inter,Arial';x.fillText('Input -> Proses -> Output, dengan memori dan daya sebagai pendukung',60,462)});
+  var b=new T.Mesh(new T.PlaneGeometry(360,120),new T.MeshBasicMaterial({map:wb}));b.position.set(0,190,-397.8);room.add(b);
+  var fr=new T.Mesh(new T.BoxGeometry(368,128,2),M(0x9aa3b0,.4,.7));fr.position.set(0,190,-399.5);room.add(fr);
+  /* jam dinding */
+  var clk=ctex(256,256,function(x,W,H){x.fillStyle='#fff';x.beginPath();x.arc(128,128,120,0,6.3);x.fill();x.strokeStyle='#1b2a41';x.lineWidth=10;x.stroke();x.lineWidth=8;x.beginPath();x.moveTo(128,128);x.lineTo(128,60);x.stroke();x.beginPath();x.moveTo(128,128);x.lineTo(176,150);x.stroke()});
+  var ck=new T.Mesh(new T.CircleGeometry(20,32),new T.MeshBasicMaterial({map:clk}));ck.position.set(-240,250,-398.5);room.add(ck);
+  /* jendela di dinding kiri */
+  [-120,120].forEach(function(z){
+    var sky=ctex(256,256,function(x,W,H){var g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8ecbff');g.addColorStop(1,'#e8f6ff');x.fillStyle=g;x.fillRect(0,0,W,H);x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.arc(90,150,40,0,6.3);x.arc(140,140,50,0,6.3);x.arc(190,160,36,0,6.3);x.fill()});
+    var w=new T.Mesh(new T.PlaneGeometry(130,130),new T.MeshBasicMaterial({map:sky}));w.position.set(-398.2,190,z);w.rotation.y=Math.PI/2;room.add(w);
+    var f=new T.Mesh(new T.BoxGeometry(2,138,138),M(0xf2f4f7,.5));f.position.set(-399.5,190,z);room.add(f);
+    var m1=new T.Mesh(new T.BoxGeometry(2.4,138,3),M(0xf2f4f7,.5));m1.position.set(-398.6,190,z);room.add(m1);
+    var m2=new T.Mesh(new T.BoxGeometry(2.4,3,138),M(0xf2f4f7,.5));m2.position.set(-398.6,190,z);room.add(m2);
+  });
+  /* rak jaringan di dinding kanan */
+  var rk=new T.Group();rk.position.set(372,0,-130);room.add(rk);
+  B(rk,56,200,60,M(0x23272f,.5,.4),0,100,0);
+  for(var i=0;i<9;i++){
+    B(rk,2,13,52,M(0x343a45,.5,.4),-28.6,22+i*20,0);
+    for(var j=0;j<12;j++){var led=new T.Mesh(new T.BoxGeometry(.8,2.2,2.2),new T.MeshBasicMaterial({color:(i+j)%3?0x35d07f:0xe8a50c}));led.position.set(-29.8,18+i*20,-20+j*3.6);rk.add(led);blink.push({o:led,ph:Math.random()*10,sp:2+Math.random()*4})}
+  }
+  PL(rk,40,14,new T.MeshBasicMaterial({map:labelTex('RACK JARINGAN','#8be9dd','#0c0d10',512,128,52)}),-29.9,212,0).rotation.y=-Math.PI/2;
+  /* pintu */
+  var door=new T.Mesh(new T.BoxGeometry(110,230,3),M(0x8b6a4b,.6));door.position.set(180,115,398);room.add(door);
+  B(room,4,10,4,P.metal,225,115,395);
+  /* poster */
+  var ps=ctex(400,560,function(x,W,H){x.fillStyle='#0f1b2d';x.fillRect(0,0,W,H);x.fillStyle='#2dd4bf';x.font='800 64px Inter,Arial';x.fillText('AR',36,110);x.fillText('LAB TI',36,180);
+    x.fillStyle='#e8eef8';x.font='500 30px Inter,Arial';x.fillText('Teknik Komputer',36,260);x.fillText('dan Jaringan',36,300);
+    ['#1da1e6','#f25555','#16b981','#e8a50c','#8b6cf0'].forEach(function(c,i){x.fillStyle=c;x.fillRect(36,350+i*34,330-i*40,18)})});
+  var pm=new T.Mesh(new T.PlaneGeometry(70,98),new T.MeshBasicMaterial({map:ps}));pm.position.set(-170,170,398.5);pm.rotation.y=Math.PI;room.add(pm);
+  labDecor=room.children.slice(labStart);
+  /* meja */
+  var wood=M(0xd8c39a,.55), edge=M(0x8f6f45,.6), leg=M(0x7b8594,.4,.7);
+  B(room,332,4,126,wood,0,TOP-2,0);B(room,332,1.2,126.6,edge,0,TOP-4.4,0);
+  [[-160,-58],[160,-58],[-160,58],[160,58]].forEach(function(p){B(room,6,TOP-4,6,leg,p[0],(TOP-4)/2,p[1])});
+  B(room,320,5,2,leg,0,22,-58);B(room,320,5,2,leg,0,22,58);B(room,2,5,110,leg,-160,22,0);B(room,2,5,110,leg,160,22,0);
+  /* alas anti-statis */
+  var matE=new T.Group();matE.position.set(-47.5,TOP,6);room.add(matE);
+  B(matE,188,.4,44,M(0x2b3038,.9),0,.2,0);
+  B(matE,188,.45,1.6,M(0x16a34a,.8),0,.22,-21);B(matE,188,.45,1.6,M(0x16a34a,.8),0,.22,21);
+  PL(matE,22,6,new T.MeshBasicMaterial({map:labelTex('ESD MAT','#8be9dd','#2b3038',256,72,40)}),80,.46,17).rotation.x=-Math.PI/2;
+})();
+
+/* ====================== MODE STUDIO ====================== */
+var studio=new T.Group();studio.visible=false;scene.add(studio);
+(function(){
+  function cover(x,z,ry){var m=new T.Mesh(new T.PlaneGeometry(800,340),M(0x14161c,.95));m.position.set(x*.99,170,z*.99);m.rotation.y=ry;studio.add(m)}
+  cover(0,-400,0);cover(0,400,Math.PI);cover(-400,0,Math.PI/2);cover(400,0,-Math.PI/2);
+  var fl=new T.Mesh(new T.PlaneGeometry(800,800),M(0x1d2027,.35,.2));fl.rotation.x=-Math.PI/2;fl.position.y=.3;fl.receiveShadow=true;studio.add(fl);
+  /* panel akustik */
+  var foam=ctex(256,256,function(x,W,H){x.fillStyle='#22252d';x.fillRect(0,0,W,H);for(var i=0;i<4;i++)for(var j=0;j<4;j++){var X=i*64,Y=j*64,g=x.createLinearGradient(X,Y,X+64,Y+64);g.addColorStop(0,'#3a3f4b');g.addColorStop(.5,'#1b1e25');g.addColorStop(1,'#0f1116');x.fillStyle=g;x.fillRect(X+2,Y+2,60,60);x.fillStyle='rgba(255,255,255,.07)';x.beginPath();x.moveTo(X+2,Y+2);x.lineTo(X+62,Y+2);x.lineTo(X+32,Y+32);x.fill()}});
+  foam.wrapS=foam.wrapT=T.RepeatWrapping;
+  var tints=[0xffffff,0x7fe9dc,0xffffff,0xff86bd],offs=[-270,-90,90,270];
+  [[0,-395.6,0,'x'],[0,395.6,Math.PI,'x'],[-395.6,0,Math.PI/2,'z'],[395.6,0,-Math.PI/2,'z']].forEach(function(w,wi){
+    offs.forEach(function(o,i){
+      var t=foam.clone();t.needsUpdate=true;t.repeat.set(160/26,110/26);
+      var m=new T.Mesh(new T.PlaneGeometry(160,110),new T.MeshStandardMaterial({map:t,color:tints[(i+wi)%4],roughness:.95}));
+      m.position.set(w[3]==='x'?o:w[0],185,w[3]==='x'?w[1]:o);m.rotation.y=w[2];studio.add(m);
+    });
+  });
+  /* neon & lampu ON AIR */
+  var neon=ctex(1024,256,function(x,W,H){x.textAlign='center';x.textBaseline='middle';x.font='800 150px Inter,Arial';x.shadowColor='#ff3d9a';x.shadowBlur=40;x.fillStyle='#ffd6ec';x.fillText('STUDIO TKJ',W/2,H/2);x.shadowBlur=16;x.fillText('STUDIO TKJ',W/2,H/2)});
+  var nm=new T.Mesh(new T.PlaneGeometry(240,60),new T.MeshBasicMaterial({map:neon,transparent:true,depthWrite:false}));nm.position.set(0,268,-395);studio.add(nm);
+  var air=ctex(512,160,function(x,W,H){x.fillStyle='#2a0608';x.fillRect(0,0,W,H);x.strokeStyle='#ff3b3b';x.lineWidth=10;x.strokeRect(8,8,W-16,H-16);x.shadowColor='#ff2b2b';x.shadowBlur=24;x.fillStyle='#ff5a5a';x.font='800 96px Inter,Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('ON AIR',W/2,H/2+4)});
+  var am=new T.Mesh(new T.PlaneGeometry(64,20),new T.MeshBasicMaterial({map:air}));am.position.set(395,225,-90);am.rotation.y=-Math.PI/2;studio.add(am);
+  /* latar tirai di belakang meja */
+  var cur=ctex(512,512,function(x,W,H){for(var i=0;i<32;i++){var g=x.createLinearGradient(i*16,0,i*16+16,0);g.addColorStop(0,'#0e3b46');g.addColorStop(.5,'#1f7a86');g.addColorStop(1,'#0b2c36');x.fillStyle=g;x.fillRect(i*16,0,16,H)}var v=x.createLinearGradient(0,0,0,H);v.addColorStop(0,'rgba(0,0,0,.55)');v.addColorStop(.5,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.45)');x.fillStyle=v;x.fillRect(0,0,W,H)});
+  var cm=new T.Mesh(new T.PlaneGeometry(400,250),new T.MeshStandardMaterial({map:cur,roughness:.9}));cm.position.set(0,130,-230);studio.add(cm);
+  B(studio,404,3,3,P.metal,0,258,-229);
+  /* strip LED di dasar dinding */
+  B(studio,780,3,3,EM(0x22d3ee),0,10,-392);B(studio,780,3,3,EM(0xff3d9a),0,10,392);B(studio,3,3,780,EM(0xff3d9a),-392,10,0);B(studio,3,3,780,EM(0x22d3ee),392,10,0);
+  /* softbox di tripod */
+  function stand(x,z,col){
+    var g=new T.Group();g.position.set(x,0,z);studio.add(g);
+    for(var i=0;i<3;i++){var a=i*2.094+.5;tube(g,[[0,140,0],[Math.cos(a)*38,0,Math.sin(a)*38]],1,P.dark)}
+    C(g,1.3,1.3,140,P.dark,0,70,0,12);
+    var sb=new T.Group();sb.position.set(x,170,z);studio.add(sb);
+    B(sb,58,58,26,M(0x16181c,.6),0,0,0);
+    var face=new T.Mesh(new T.PlaneGeometry(54,54),new T.MeshBasicMaterial({color:col}));face.position.z=13.2;sb.add(face);
+    sb.lookAt(0,TOP+10,0);
+    var l=new T.PointLight(col,.85,650);l.position.set(x,170,z);studio.add(l);
+  }
+  stand(-210,130,0xfff1dc);stand(220,110,0xd5e6ff);stand(-150,-170,0xff8cc6);stand(150,-170,0x7fe9ff);
+  /* rangka lampu sorot di atas meja */
+  B(studio,360,4,4,P.metal,0,305,-90);B(studio,360,4,4,P.metal,0,305,70);B(studio,4,4,160,P.metal,-178,305,-10);B(studio,4,4,160,P.metal,178,305,-10);
+  [-135,-45,45,135].forEach(function(x){[-90,70].forEach(function(z){
+    var s=new T.Group();s.position.set(x,296,z);studio.add(s);
+    var cc=C(s,5,6.5,14,P.black,0,0,0,18);cc.rotation.x=Math.PI/2;
+    var ln=C(s,4.2,4.2,.4,EM(0xfff3d6),0,0,7.2,18);ln.rotation.x=Math.PI/2;
+    B(s,2,8,2,P.dark,0,6,-2);
+    s.lookAt(x*.4,TOP+5,0);
+  })});
+  /* kamera studio di tripod */
+  var tp=new T.Group();tp.position.set(160,0,215);studio.add(tp);
+  for(var i=0;i<3;i++){var a=i*2.094+.3;tube(tp,[[0,100,0],[Math.cos(a)*30,0,Math.sin(a)*30]],1,P.dark)}
+  var head=new T.Group();head.position.set(160,110,215);studio.add(head);
+  B(head,16,14,26,P.darker,0,0,0);
+  var lens=C(head,5.5,5.5,14,P.black,0,0,20,24);lens.rotation.x=Math.PI/2;
+  var lg=C(head,4.2,4.2,.4,M(0x24385a,.05,.8),0,0,27.2,24);lg.rotation.x=Math.PI/2;
+  B(head,2,2,2,EM(0xff3030),5,6,-8);
+  head.lookAt(0,TOP+15,0);
+})();
+
+/* ====================== KOMPONEN ====================== */
+var BUILD={keyboard:mkKeyboard,mouse:mkMouse,scanner:mkScanner,mic:mkMic,touch:mkTouch,webcam:mkWebcam,gpu:mkGPU,tpu:mkTPU,dsp:mkDSP,rom:mkROM,psu:mkPSU,monitor:mkMonitor,printer:mkPrinter,speaker:mkSpeaker,proj:mkProjector,led:mkLED};
+var GLB={ram:['models/01_RAM.b64.txt',16],ssd:['models/02_SSD_M2.b64.txt',11],hdd:['models/03_HDD.b64.txt',15],cpu:['models/04_CPU.b64.txt',10.5],mb:['models/05_MOTHERBOARD.b64.txt',30]};
+var comps={};
+INFO.forEach(function(d){
+  var L=LAYOUT[d.id],g;
+  if(BUILD[d.id])g=BUILD[d.id](); else g=new T.Group();
+  g.position.set(L.p[0],TOP+(L.y||0),L.p[1]); g.userData.id=d.id; scene.add(g); comps[d.id]=g;
+});
+/* pose & fallback khusus */
+comps.mic.rotation.y=0; comps.proj.rotation.y=0;
+comps.psu.rotation.y=0; comps.touch.rotation.y=-.12;
+
+var loaded=0,total=Object.keys(GLB).length;
+function prog(txt){$('ltxt').textContent=txt;$('bar').firstChild.style.width=Math.round(loaded/total*100)+'%'}
+function boot(){ var l=$('loading'); l.style.opacity=0; setTimeout(function(){l.style.display='none'},450) }
+var gl=new T.GLTFLoader();
+Object.keys(GLB).forEach(function(id){
+  var u=GLB[id][0],tw=GLB[id][1];
+  function done(){loaded++;prog('Memuat model 3D ('+loaded+'/'+total+')');if(loaded>=total)boot()}
+  function place(gltf){
+    var m=gltf.scene;m.rotation.x=-Math.PI/2;
+    var holder=new T.Group();holder.add(m);
+    var bb=new T.Box3().setFromObject(holder),sz=bb.getSize(new T.Vector3()),s=tw/Math.max(sz.x,sz.z);
+    holder.scale.setScalar(s);
+    bb=new T.Box3().setFromObject(holder);var c=bb.getCenter(new T.Vector3());
+    holder.position.set(-c.x,-bb.min.y,-c.z);
+    holder.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material&&o.material.map)o.material.map.anisotropy=8}});
+    comps[id].add(holder);done();
+  }
+  function fail(){B(comps[id],tw,3,tw*.6,M(0x4a5568,.6),0,1.5,0);done()}
+  fetch(u).then(function(r){return r.text()}).then(function(b64){
+    var bin=atob(b64.trim()),buf=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+    gl.parse(buf.buffer,'',place,fail);
+  }).catch(fail);
+});
+setTimeout(function(){if(loaded<total)boot()},12000);
+
+/* ====================== PIN, DAFTAR, PENJELASAN ====================== */
+var pinsEl=$('pins'),pinNodes={},pinPos={};
+INFO.forEach(function(d){
+  var b=document.createElement('button');b.className='pin';b.textContent=d.k;b.style.setProperty('--c',d.color);b.setAttribute('aria-label',d.n);
+  b.addEventListener('click',function(){select(d.id,true)});pinsEl.appendChild(b);pinNodes[d.id]=b;
+  var L=LAYOUT[d.id];pinPos[d.id]=new T.Vector3(L.p[0],TOP+(L.y||0)+L.pin,L.p[1]);
+});
+var filter='all',sel=null;
+function buildChips(){
+  var host=$('chips');host.innerHTML='';
+  var all=[['all','Semua','#8a96a8']].concat(Object.keys(CATS).map(function(k){return[k,CATS[k].n,CATS[k].c]}));
+  all.forEach(function(a){
+    var b=document.createElement('button');b.className='chip';b.setAttribute('aria-pressed',filter===a[0]);b.style.setProperty('--c',a[2]);
+    b.innerHTML='<i></i>'+a[1];b.addEventListener('click',function(){filter=a[0];buildChips();buildList()});host.appendChild(b);
+  });
+}
+function buildList(){
+  var host=$('items');host.innerHTML='';
+  INFO.forEach(function(d){
+    var show=filter==='all'||d.cat===filter;pinNodes[d.id].style.display=show?'':'none';
+    if(!show)return;
+    var b=document.createElement('button');b.className='it'+(sel===d.id?' on':'');b.style.setProperty('--c',d.color);b.dataset.id=d.id;
+    b.innerHTML='<span class="num">'+d.k+'</span><span><b>'+d.n+'</b><small>'+d.en+' · '+CATS[d.cat].n+'</small></span>';
+    b.addEventListener('click',function(){select(d.id,true)});host.appendChild(b);
+  });
+}
+function esc(s){return s.replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function showHint(){
+  $('dbody').innerHTML='<div id="hint"><b>Pilih komponen</b>Klik benda di atas meja, nomor di atas benda, atau daftar di kiri untuk melihat fungsi dan bagian pentingnya. Tekan Tur untuk menjelaskan semuanya satu per satu.</div>';
+}
+function showDetail(d){
+  var vis=INFO.filter(function(x){return filter==='all'||x.cat===filter});
+  $('dbody').style.setProperty('--c',d.color);
+  $('dbody').innerHTML='<span class="tag"><span class="num" style="--c:'+d.color+'">'+d.k+'</span>'+CATS[d.cat].n+' · '+d.k+'/'+INFO.length+'</span>'+
+   '<h2>'+esc(d.n)+'</h2><p class="en">'+esc(d.en)+'</p>'+
+   '<h3>Fungsi</h3><p>'+esc(d.fn)+'</p>'+
+   '<h3>Bagian penting</h3><ul>'+d.parts.map(function(p){return'<li>'+esc(p)+'</li>'}).join('')+'</ul>'+
+   '<h3>Tahukah kamu?</h3><p class="fact">'+esc(d.fact)+'</p>';
+  $('dbody').scrollTop=0;
+}
+/* sorotan: cincin di meja + kotak garis */
+var ring=new T.Mesh(new T.RingGeometry(.92,1,64),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,side:T.DoubleSide,depthWrite:false}));
+ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+var boxH=new T.Box3Helper(new T.Box3(),0xffffff);boxH.visible=false;scene.add(boxH);
+var tween=null;
+function flyTo(t,p,ms){tween={t0:performance.now(),ms:ms||900,t1:t.clone(),p1:p.clone(),t:controls.target.clone(),p:camera.position.clone()}}
+function select(id,fly){
+  sel=id;var d=byId[id];
+  document.body.classList.add('has-sel');
+  Object.keys(pinNodes).forEach(function(k){pinNodes[k].classList.toggle('on',k===id)});
+  buildList();showDetail(d);
+  var bb=new T.Box3().setFromObject(comps[id]),c=bb.getCenter(new T.Vector3()),sz=bb.getSize(new T.Vector3());
+  var col=new T.Color(d.color);ring.material.color.copy(col);boxH.material.color.copy(col);
+  boxH.box.copy(bb);boxH.visible=true;
+  var r=Math.max(sz.x,sz.z)*.5+3;ring.scale.set(r,r,1);ring.position.set(c.x,TOP+.7,c.z);ring.visible=true;
+  var it=document.querySelector('.it.on');if(it&&it.scrollIntoView)it.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(fly){
+    var size=Math.max(sz.x,sz.y,sz.z),dist=Math.min(210,Math.max(46,size*1.9+22));
+    var dir=camera.position.clone().sub(controls.target),az=Math.atan2(dir.x,dir.z),el=.62;
+    var p=new T.Vector3(c.x+dist*Math.cos(el)*Math.sin(az),c.y+dist*Math.sin(el),c.z+dist*Math.cos(el)*Math.cos(az));
+    flyTo(c,p,900);
+  }
+}
+function clearSel(){
+  sel=null;document.body.classList.remove('has-sel');ring.visible=false;boxH.visible=false;
+  Object.keys(pinNodes).forEach(function(k){pinNodes[k].classList.remove('on')});buildList();showHint();
+}
+function step(dir){
+  var vis=INFO.filter(function(x){return filter==='all'||x.cat===filter});
+  var i=vis.findIndex(function(x){return x.id===sel});
+  if(i<0)i=dir>0?-1:0;
+  select(vis[(i+dir+vis.length)%vis.length].id,true);
+}
+$('dprev').addEventListener('click',function(){stopTour();step(-1)});
+$('dnext').addEventListener('click',function(){stopTour();step(1)});
+$('dclose').addEventListener('click',function(){stopTour();clearSel()});
+document.addEventListener('keydown',function(e){
+  if(!$('modal').hidden){if(e.key==='Escape')$('modal').hidden=true;return}
+  if(e.key==='ArrowRight'){stopTour();step(1)}else if(e.key==='ArrowLeft'){stopTour();step(-1)}else if(e.key==='Escape'){stopTour();clearSel()}
+});
+
+/* klik / ketuk benda 3D */
+var ray=new T.Raycaster(),down=null;
+renderer.domElement.addEventListener('pointerdown',function(e){down={x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointerup',function(e){
+  if(!down||Math.hypot(e.clientX-down.x,e.clientY-down.y)>5){down=null;return}
+  down=null;stopTour();
+  var r=renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),camera);
+  var objs=[];Object.keys(comps).forEach(function(k){objs.push(comps[k])});
+  var hits=ray.intersectObjects(objs,true);
+  for(var i=0;i<hits.length;i++){
+    if(hits[i].object.material&&hits[i].object.material.transparent&&hits[i].object.material.blending===T.AdditiveBlending)continue;
+    var o=hits[i].object;while(o&&!(o.userData&&o.userData.id))o=o.parent;
+    if(o){select(o.userData.id,true);return}
+  }
+});
+
+/* tombol */
+function toggle(btn,on){btn.setAttribute('aria-pressed',on?'true':'false')}
+$('bPins').addEventListener('click',function(){var on=document.body.classList.toggle('nopins');toggle(this,!on)});
+$('bSpin').addEventListener('click',function(){controls.autoRotate=!controls.autoRotate;toggle(this,controls.autoRotate)});
+$('bReset').addEventListener('click',function(){stopTour();clearSel();flyTo(HOME.t,HOME.p,1000)});
+var studioOn=false;
+function setStudio(on){studioOn=on;studio.visible=on;labDecor.forEach(function(o){o.visible=!on});scene.background.set(on?0x090a0e:0xcfd9e4);hemi.intensity=on?.34:.7;sun.intensity=on?.55:.75;fill.intensity=on?.15:.35;toggle($('bStudio'),on)}
+$('bStudio').addEventListener('click',function(){setStudio(!studioOn)});
+var tourTimer=null;
+function stopTour(){if(tourTimer){clearInterval(tourTimer);tourTimer=null}document.body.classList.remove('touring');toggle($('bTour'),false)}
+$('bTour').addEventListener('click',function(){
+  if(tourTimer){stopTour();return}
+  document.body.classList.add('touring');toggle(this,true);
+  var i=-1,vis=function(){return INFO.filter(function(x){return filter==='all'||x.cat===filter})};
+  var go=function(){var v=vis();i=(i+1)%v.length;select(v[i].id,true)};go();tourTimer=setInterval(go,8000);
+});
+/* Hubungan antar-komponen */
+$('bRelations').addEventListener('click',function(){
+  var panel=$('relations');panel.hidden=!panel.hidden;toggle(this,!panel.hidden);
+});
+$('relClose').addEventListener('click',function(){
+  $('relations').hidden=true;toggle($('bRelations'),false);
+});
+/* QR */
+function qrSvg(text){
+  var q=qrcode(0,'M');q.addData(text);q.make();var n=q.getModuleCount(),d='';
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(q.isDark(r,c))d+='M'+(c+4)+' '+(r+4)+'h1v1h-1z';
+  return '<svg viewBox="0 0 '+(n+8)+' '+(n+8)+'" shape-rendering="crispEdges" role="img" aria-label="Kode QR"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'" fill="#0b1220"/></svg>';
+}
+$('bQR').addEventListener('click',function(){
+  var u=SHARE_URL||location.href;$('url').value=u;
+  try{$('qr').innerHTML=qrSvg(u)}catch(e){$('qr').textContent='QR tidak dapat dibuat'}
+  $('modal').hidden=false;
+});
+$('bClose').addEventListener('click',function(){$('modal').hidden=true});
+$('modal').addEventListener('click',function(e){if(e.target===this)this.hidden=true});
+$('bCopy').addEventListener('click',function(){
+  var b=this,u=$('url');
+  function ok(){b.textContent='Tersalin';setTimeout(function(){b.textContent='Salin tautan'},1500)}
+  function fb(){u.select();try{document.execCommand('copy')}catch(e){}ok()}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u.value).then(ok,fb);else fb();
+});
+
+/* ====================== LOOP ====================== */
+var clock=new T.Clock(),v3=new T.Vector3(),reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(){
+  requestAnimationFrame(loop);
+  var t=clock.getElapsedTime(),dt=Math.min(clock.getDelta(),.05);
+  if(tween){var k=Math.min(1,(performance.now()-tween.t0)/tween.ms),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    controls.target.lerpVectors(tween.t,tween.t1,e);camera.position.lerpVectors(tween.p,tween.p1,e);if(k>=1)tween=null}
+  controls.update();
+  if(!reduce){
+    spin.forEach(function(s){s.o.rotation.y+=s.s*.016});
+    pulse.forEach(function(p){
+      if(p.speaker){p.o.scale.y=1+Math.sin(t*9+p.ph*6)*.12;return}
+      var k=((t*.9+p.ph)%1);p.o.scale.setScalar(.6+k*2.4);p.o.material.opacity=.85*(1-k)});
+    blink.forEach(function(b,i){if(i%5===0)b.o.visible=Math.sin(t*.8*(1+b.sp*.1)+b.ph)>-.3});
+  }
+  if(ring.visible){var s=1+Math.sin(t*3)*.03;ring.material.opacity=.7+Math.sin(t*3)*.25;ring.scale.z=s}
+  /* posisi pin */
+  if(!document.body.classList.contains('nopins')){
+    var w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;
+    for(var id in pinPos){
+      var n=pinNodes[id];if(n.style.display==='none')continue;
+      v3.copy(pinPos[id]).project(camera);
+      if(v3.z>1||v3.z<-1){n.style.visibility='hidden';continue}
+      n.style.visibility='visible';n.style.transform='translate('+((v3.x*.5+.5)*w).toFixed(1)+'px,'+((-v3.y*.5+.5)*h).toFixed(1)+'px)';
+    }
+  }
+  renderer.render(scene,camera);
+}
+buildChips();buildList();showHint();loop();
+})();
+</script>
+
+</body></html>
