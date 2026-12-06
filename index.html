@@ -789,6 +789,7 @@ var tween=null;
 function flyTo(t,p,ms){tween={t0:performance.now(),ms:ms||900,t1:t.clone(),p1:p.clone(),t:controls.target.clone(),p:camera.position.clone()}}
 function select(id,fly){
   sel=id;var d=byId[id];
+  $('detail').style.display='flex';
   document.body.classList.add('has-sel');
   Object.keys(pinNodes).forEach(function(k){pinNodes[k].classList.toggle('on',k===id)});
   buildList();showDetail(d);
@@ -805,8 +806,16 @@ function select(id,fly){
   }
 }
 function clearSel(){
-  sel=null;document.body.classList.remove('has-sel');ring.visible=false;boxH.visible=false;
-  Object.keys(pinNodes).forEach(function(k){pinNodes[k].classList.remove('on')});buildList();showHint();
+  sel=null;
+  document.body.classList.remove('has-sel');
+  $('detail').style.display='none';
+  ring.visible=false;
+  boxH.visible=false;
+  Object.keys(pinNodes).forEach(function(k){
+    pinNodes[k].classList.remove('on')
+  });
+  buildList();
+  showHint();
 }
 function step(dir){
   var vis=INFO.filter(function(x){return filter==='all'||x.cat===filter});
