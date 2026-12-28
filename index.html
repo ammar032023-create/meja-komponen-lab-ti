@@ -123,6 +123,71 @@ body.touring #tourbar{display:block}
   #tourbar{bottom:auto;top:calc(72px + env(safe-area-inset-top,0px))}
 }
 @media (max-width:520px){ .tool .lg{display:none} }
+
+/* Panel deskripsi yang dapat diubah ukurannya di HP */
+.detail-handle{display:none}
+@media (max-width:650px){
+  #top{
+    left:max(10px,env(safe-area-inset-left,0px));
+    right:max(10px,env(safe-area-inset-right,0px));
+    top:calc(8px + env(safe-area-inset-top,0px));
+    display:flex;flex-direction:column;align-items:stretch;gap:8px;
+    padding:10px 11px;border-radius:15px;
+  }
+  #brand{width:100%;flex:none;text-align:left}
+  #brand h1{font-size:17px;line-height:1.15;letter-spacing:-.02em}
+  #brand p{display:none}
+  #tools{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;width:100%;justify-content:stretch;
+  }
+  .tool{
+    min-width:0;width:100%;padding:8px 4px;font-size:12px;
+    text-align:center;border-radius:9px;overflow:hidden;text-overflow:ellipsis;
+  }
+  #tourbar{top:calc(112px + env(safe-area-inset-top,0px));bottom:auto}
+  #list{
+    top:auto;left:max(10px,env(safe-area-inset-left,0px));
+    right:max(10px,env(safe-area-inset-right,0px));
+    width:auto;bottom:max(10px,env(safe-area-inset-bottom,0px));max-height:132px;
+  }
+  #detail{
+    --detail-height:40vh;
+    top:auto;left:max(10px,env(safe-area-inset-left,0px));
+    right:max(10px,env(safe-area-inset-right,0px));width:auto;
+    bottom:max(10px,env(safe-area-inset-bottom,0px));
+    height:var(--detail-height);max-height:78vh;min-height:150px;
+    display:flex;overflow:hidden;border-radius:16px;
+    transition:height .16s ease;
+  }
+  #detail.dragging{transition:none;user-select:none}
+  .detail-handle{
+    display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:3px;width:100%;min-height:30px;padding:5px 8px 3px;
+    border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--muted);
+    touch-action:none;cursor:ns-resize;
+  }
+  .detail-handle span{display:block;width:38px;height:4px;border-radius:99px;background:var(--muted);opacity:.65}
+  .detail-handle small{font-size:9px;line-height:1.1;letter-spacing:.03em}
+  #dbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 15px 10px}
+  #detail h2{font-size:23px}
+  #dnav{flex:none;padding:8px 10px calc(9px + env(safe-area-inset-bottom,0px));gap:6px;background:var(--panel)}
+  #dnav button{min-height:42px;padding:7px 5px;font-size:12px}
+  #dnav #dclose{padding:7px 11px}
+  body.has-sel #list{display:none}
+  body:not(.has-sel) #detail{display:none}
+}
+@media (max-width:380px){
+  #brand h1{font-size:16px}
+  #tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .tool{font-size:11px;padding:7px 2px}
+  #detail h2{font-size:21px}
+  #dnav button{font-size:11px}
+}
+@media (min-width:651px){
+  #detail{height:auto}
+}
+
 @media (prefers-reduced-motion: reduce){#loading{transition:none}}
 </style>
 
@@ -148,6 +213,9 @@ body.touring #tourbar{display:block}
 </aside>
 
 <section id="detail" class="panel" aria-live="polite">
+  <button id="detailHandle" class="detail-handle" type="button" aria-label="Tarik untuk mengubah tinggi panel deskripsi" title="Tarik naik atau turun untuk mengubah tinggi panel">
+    <span></span><small>Geser untuk atur tinggi</small>
+  </button>
   <div id="dbody"></div>
   <div id="dnav"><button id="dprev">‹ Sebelumnya</button><button id="dnext">Berikutnya ›</button><button id="dclose" aria-label="Tutup">✕</button></div>
 </section>
@@ -825,7 +893,49 @@ function step(dir){
 }
 $('dprev').addEventListener('click',function(){stopTour();step(-1)});
 $('dnext').addEventListener('click',function(){stopTour();step(1)});
+
 $('dclose').addEventListener('click',function(){stopTour();clearSel()});
+
+/* Tarik handle panel deskripsi untuk mengatur tinggi di layar HP. */
+(function(){
+  var handle=$('detailHandle'),panel=$('detail'),drag=null;
+  if(!handle||!panel)return;
+  function mobile(){return window.matchMedia&&window.matchMedia('(max-width:650px)').matches}
+  function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
+  function setHeight(v){
+    var min=Math.max(150,window.innerHeight*.20),max=window.innerHeight*.78;
+    panel.style.setProperty('--detail-height',clamp(v,min,max)+'px');
+  }
+  handle.addEventListener('pointerdown',function(e){
+    if(!mobile())return;
+    drag={y:e.clientY,height:panel.getBoundingClientRect().height};
+    panel.classList.add('dragging');
+    try{handle.setPointerCapture(e.pointerId)}catch(err){}
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove',function(e){
+    if(!drag)return;
+    setHeight(drag.height+(drag.y-e.clientY));
+    e.preventDefault();
+  });
+  function endDrag(){
+    if(!drag)return;
+    drag=null;panel.classList.remove('dragging');
+    var h=panel.getBoundingClientRect().height,vh=window.innerHeight;
+    var snaps=[.22,.42,.72].map(function(x){return vh*x});
+    snaps.sort(function(a,b){return Math.abs(a-h)-Math.abs(b-h)});
+    setHeight(snaps[0]);
+  }
+  handle.addEventListener('pointerup',endDrag);
+  handle.addEventListener('pointercancel',endDrag);
+  handle.addEventListener('lostpointercapture',endDrag);
+  handle.addEventListener('dblclick',function(){
+    if(!mobile())return;
+    var h=panel.getBoundingClientRect().height;
+    setHeight(h<window.innerHeight*.55?window.innerHeight*.72:window.innerHeight*.22);
+  });
+})();
+
 document.addEventListener('keydown',function(e){
   if(!$('modal').hidden){if(e.key==='Escape')$('modal').hidden=true;return}
   if(e.key==='ArrowRight'){stopTour();step(1)}else if(e.key==='ArrowLeft'){stopTour();step(-1)}else if(e.key==='Escape'){stopTour();clearSel()}
